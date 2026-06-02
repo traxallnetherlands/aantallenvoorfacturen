@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traxall - Doorbelastingen Berekenen</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body, html {
+            height: 100%;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, sans-serif;
+            background-color: #213153;
+        }
+
+        .wrapper {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            text-align: center;
+            gap: 15px;
+            background-color: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 15px rgba(0, 0, 0, 0.2);
+            box-sizing: border-box;
+        }
+
+        .left-container {
+            max-width: 450px;
+            width: 100%;
+        }
+
+        .right-container {
+            max-width: 700px;
+            width: 100%;
+            text-align: left;
+            overflow-y: auto;
+            max-height: 85vh;
+        }
+
+        .image-container img {
+            max-width: 250px;
+            height: auto;
+            border-radius: 10px;
+        }
+
+        .content {
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 22px;
+            color: #213153;
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+
+        h2 {
+            font-size: 16px;
+            color: #555;
+            margin-bottom: 15px;
+        }
+
+        /* File Upload Styling */
+        .file-upload-wrapper {
+            position: relative;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .file-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #213153;
+            border-radius: 5px;
+            background-color: #f8fafc;
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: #213153;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #16223d;
+        }
+
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+
+        /* Table Styling */
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            margin-top: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #213153;
+            color: white;
+            padding: 10px;
+            font-weight: bold;
+        }
+
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f8fafc;
+        }
+
+        .no-data {
+            text-align: center;
+            color: #888;
+            font-style: italic;
+            padding: 20px;
+        }
+
+        .alert {
+            padding: 10px;
+            background-color: #fee2e2;
+            color: #991b1b;
+            border-radius: 5px;
+            font-size: 13px;
+            width: 100%;
+            box-sizing: border-box;
+            display: none;
+            text-align: left;
+        }
+
+        .success-text {
+            color: #16a34a;
+            font-weight: bold;
+            font-size: 14px;
+            display: none;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <div class="container left-container">
+            <div class="image-container">
+                <div style="font-size: 28px; font-weight: bold; color: #213153; letter-spacing: 1px; margin-bottom: 10px;">TRAXALL</div>
+            </div>
+            <div class="content">
+                <h1>Doorbelastingen Berekenen</h1>
+                <h2>Upload de fleet-export (.xlsx of .xls)</h2>
+                
+                <div class="file-upload-wrapper">
+                    <input type="file" id="excelFile" class="file-input" accept=".xlsx, .xls">
+                </div>
+
+                <div id="errorAlert" class="alert"></div>
+                <div id="successText" class="success-text">✓ Bestand succesvol verwerkt!</div>
+                
+                <br>
+                <button id="exportBtn" onclick="exporteerNaarExcel()" disabled>Exporteer naar Excel</button>
+            </div>
+        </div>
+        
+        <div class="container right-container">
+            <h1>Resultaten Overzicht</h1>
+            
+            <div style="font-size: 12px; background-color: #f1f5f9; padding: 10px; border-radius: 5px; color: #475569; margin-bottom: 15px;">
+                <strong>Toegepaste filters voor telling:</strong><br>
+                • <strong>Etat:</strong> Alles behalve 'Inactief' en 'Annulering'<br>
+                • <strong>Financement:</strong> Enkel 'OL', 'OL LEG', 'STR', en 'MOB'
+            </div>
+
+            <div class="table-container">
+                <table id="resultatenTabel">
+                    <thead>
+                        <tr>
+                            <th>Client (Klantnaam)</th>
+                            <th>Axis2 (Entiteit klant)</th>
+                            <th style="text-align: right;">Aantal Voertuigen</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelInhoud">
+                        <tr>
+                            <td colspan="3" class="no-data">Upload een bestand om de berekening te starten.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let berekendeData = []; // Slaat de resultaten op voor de latere export
+
+        document.getElementById('excelFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            const errorAlert = document.getElementById('errorAlert');
+            const successText = document.getElementById('successText');
+            const exportBtn = document.getElementById('exportBtn');
+            const tabelInhoud = document.getElementById('tabelInhoud');
+
+            // Reset schermen bij een nieuwe upload
+            errorAlert.style.display = 'none';
+            successText.style.display = 'none';
+            exportBtn.disabled = true;
+            tabelInhoud.innerHTML = `<tr><td colspan="3" class="no-data">Bestand wordt verwerkt...</td></tr>`;
+
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // Pak het eerste werkblad uit het geüploade bestand
+                    const eersteWerkbladNaam = workbook.SheetNames[0];
+                    const werkblad = workbook.Sheets[eersteWerkbladNaam];
+                    
+                    // Omzetten naar JSON objecten
+                    const jsonData = XLSX.utils.sheet_to_json(werkblad);
+
+                    if (jsonData.length === 0) {
+                        throw new Error("Het geselecteerde bestand bevat geen rijen met data.");
+                    }
+
+                    // Controleer of de exacte kolommen aanwezig zijn
+                    const eersteRij = jsonData[0];
+                    const vereisteKolommen = ['Client', 'Axis2', 'Etat', 'Financement'];
+                    const gevondenKolommen = Object.keys(eersteRij);
+                    
+                    const missendeKolommen = vereisteKolommen.filter(k => !gevondenKolommen.includes(k));
+                    if (missendeKolommen.length > 0) {
+                        throw new Error("De volgende vereiste kolommen missen in het bestand: " + missendeKolommen.join(', '));
+                    }
+
+                    // Filters definiëren
+                    const toegestaneFinancement = ['OL', 'OL LEG', 'STR', 'MOB'];
+                    const uitgeslotenEtat = ['Inactief', 'Annulering'];
+
+                    const groepering = {};
+
+                    // Loop door alle rijen en pas de logica toe
+                    jsonData.forEach(rij => {
+                        const client = (rij['Client'] || 'Onbekende Klant').toString().trim();
+                        const axis2 = (rij['Axis2'] || 'Onbekende Entiteit').toString().trim();
+                        const etat = (rij['Etat'] || '').toString().trim();
+                        const financement = (rij['Financement'] || '').toString().trim();
+
+                        const voldoetAanEtat = !uitgeslotenEtat.includes(etat);
+                        const voldoetAanFinancement = toegestaneFinancement.includes(financement);
+
+                        if (voldoetAanEtat && voldoetAanFinancement) {
+                            // Unieke combinatiesleutel maken voor Client + Entiteit
+                            const sleutel = client + '|||' + axis2;
+                            if (!groepering[sleutel]) {
+                                groepering[sleutel] = {
+                                    client: client,
+                                    axis2: axis2,
+                                    aantal: 0
+                                };
+                            }
+                            groepering[sleutel].aantal++;
+                        }
+                    });
+
+                    // Omzetten naar array en sorteren (A-Z) op Klant en daarna Entiteit
+                    berekendeData = Object.values(groepering).sort((a, b) => {
+                        if (a.client !== b.client) return a.client.localeCompare(b.client);
+                        return a.axis2.localeCompare(b.axis2);
+                    });
+
+                    // De HTML tabel live updaten met de resultaten
+                    if (berekendeData.length === 0) {
+                        tabelInhoud.innerHTML = `<tr><td colspan="3" class="no-data">Er zijn geen voertuigen gevonden die voldoen aan de criteria.</td></tr>`;
+                    } else {
+                        tabelInhoud.innerHTML = '';
+                        berekendeData.forEach(item => {
+                            const rij = document.createElement('tr');
+                            rij.innerHTML = `
+                                <td>${ontsnapHTML(item.client)}</td>
+                                <td>${ontsnapHTML(item.axis2)}</td>
+                                <td style="text-align: right; font-weight: bold;">${item.aantal}</td>
+                            `;
+                            tabelInhoud.appendChild(rij);
+                        });
+                        exportBtn.disabled = false;
+                        successText.style.display = 'block';
+                    }
+
+                } catch (error) {
+                    errorAlert.textContent = "Fout bij verwerken: " + error.message;
+                    errorAlert.style.display = 'block';
+                    tabelInhoud.innerHTML = `<tr><td colspan="3" class="no-data" style="color: #991b1b;">Verwerking mislukt. Probeer het opnieuw.</td></tr>`;
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        });
+
+        // Beveiliging tegen vreemde tekens/HTML injecties vanuit het Excel-bestand
+        function ontsnapHTML(str) {
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        // Exporteer functie naar een nieuw Excel bestand (.xlsx)
+        function exporteerNaarExcel() {
+            if (berekendeData.length === 0) return;
+
+            // Data mappen naar nette kolomnamen voor de export
+            const exportData = berekendeData.map(item => ({
+                'Client (Klantnaam)': item.client,
+                'Axis2 (Entiteit klant)': item.axis2,
+                'Aantal door te belasten auto\'s': item.aantal
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Doorbelastingen Overzicht");
+
+            // Automatische kolombreedte berekenen voor een strakke look
+            const max_len_client = Math.max(...exportData.map(d => d['Client (Klantnaam)'].length), 20);
+            const max_len_axis = Math.max(...exportData.map(d => d['Axis2 (Entiteit klant)'].length), 20);
+            ws['!cols'] = [
+                { wch: max_len_client + 2 },
+                { wch: max_len_axis + 2 },
+                { wch: 32 }
+            ];
+
+            // Start de download in de browser
+            XLSX.writeFile(wb, "Traxall_Doorbelastingen_Overzicht.xlsx");
+        }
+    </script>
+</body>
+</html>
